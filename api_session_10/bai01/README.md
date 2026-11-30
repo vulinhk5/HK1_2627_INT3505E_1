@@ -1,6 +1,6 @@
-# soa-ci-demo
+# BAI01
 
-Project Flask nhỏ (REST API quản lý task, lưu trong bộ nhớ) để thực hành **CI/CD với GitHub Actions**.
+Project Flask nhỏ (REST API quản lý task, lưu trong bộ nhớ) để thực hành CI/CD với GitHub Actions.
 
 ## Cấu trúc
 
@@ -61,13 +61,4 @@ git commit -m "Initial commit"
 git remote add origin https://github.com/<user>/soa-ci-demo.git
 git push -u origin main
 ```
-
 Vào tab **Actions** để xem pipeline chạy.
-
-## Gợi ý thí nghiệm
-
-1. **Làm test fail:** sửa `{"status": "ok"}` thành `{"status": "down"}` trong `app/main.py`, push và xem job `test` + `docker` đỏ/bị bỏ qua.
-2. **Làm lint fail:** thêm một import không dùng vào `app/main.py`, xem job `lint` fail.
-3. **Làm OpenAPI fail:** xóa `operationId` hoặc để `$ref` trỏ sai, xem job `api-lint` fail.
-4. **Pull request:** tạo nhánh mới, sửa code, mở PR để thấy pipeline chạy trên PR.
-5. **Thêm bước của bạn:** thêm job/step mới vào `ci.yml` (ví dụ Newman, Locust, push image lên GHCR) để test script CI/CD riêng.
