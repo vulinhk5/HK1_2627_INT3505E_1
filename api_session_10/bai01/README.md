@@ -11,7 +11,7 @@ bai01/
 ├── openapi.yaml                   # hợp đồng API (OpenAPI 3.0.3)
 ├── .spectral.yaml                 # luật lint cho OpenAPI
 ├── Dockerfile                     # gunicorn, chạy user không phải root
-├── requirements*.txt
+├── requirements.txt
 └── .github/workflows/ci.yml       # pipeline CI
 ```
 
@@ -38,7 +38,7 @@ pytest --cov=app                 # test
 flask --app app.main run --port 8000   # chạy thử API
 
 docker build -t bai01 .
-docker run --rm -p 8000:8000 soa-ci-demo
+docker run --rm -p 8000:8000 bai01
 ```
 
 ## Pipeline CI (`.github/workflows/ci.yml`)
@@ -53,7 +53,6 @@ Chạy khi push lên `main`, mở pull request, hoặc bấm tay (**Actions → 
 | `docker` | Build image, chạy container, smoke test bằng curl (chỉ chạy khi 3 job trên pass) |
 
 ## Đưa lên GitHub
-
 ```bash
 git init -b main
 git add .
@@ -62,3 +61,13 @@ git remote add origin https://github.com/<user>/bai01.git
 git push -u origin main
 ```
 Vào tab **Actions** để xem pipeline chạy.
+
+## Minh chứng chạy
+(img/1.png)
+
+(img/2.png)
+
+(img/3.png)
+
+
+
