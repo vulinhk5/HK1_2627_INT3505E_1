@@ -63,11 +63,11 @@ git push -u origin main
 Vào tab **Actions** để xem pipeline chạy.
 
 ## Minh chứng chạy
-(img/1.png)
+![](./img/1.png)
 
-(img/2.png)
+![](./img/2.png)
 
-(img/3.png)
+![](./img/3.png)
 
 
 
