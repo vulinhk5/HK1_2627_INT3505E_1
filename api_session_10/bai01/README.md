@@ -37,7 +37,7 @@ flake8 app tests                 # lint
 pytest --cov=app                 # test
 flask --app app.main run --port 8000   # chạy thử API
 
-docker build -t soa-ci-demo .
+docker build -t bai01 .
 docker run --rm -p 8000:8000 soa-ci-demo
 ```
 
@@ -58,7 +58,7 @@ Chạy khi push lên `main`, mở pull request, hoặc bấm tay (**Actions → 
 git init -b main
 git add .
 git commit -m "Initial commit"
-git remote add origin https://github.com/<user>/soa-ci-demo.git
+git remote add origin https://github.com/<user>/bai01.git
 git push -u origin main
 ```
 Vào tab **Actions** để xem pipeline chạy.
