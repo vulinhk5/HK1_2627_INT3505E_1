@@ -5,7 +5,7 @@ Project Flask nhỏ (REST API quản lý task, lưu trong bộ nhớ) để th�
 ## Cấu trúc
 
 ```
-soa-ci-demo/
+bai01/
 ├── app/main.py                    # Flask app (app factory) + /health + CRUD /api/v1/tasks
 ├── tests/                         # pytest
 ├── openapi.yaml                   # hợp đồng API (OpenAPI 3.0.3)
