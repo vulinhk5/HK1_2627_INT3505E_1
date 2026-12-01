@@ -1,0 +1,215 @@
+demo.sh: line 13: jq: command not found
+demo.sh: line 14: jq: command not found
+demo.sh: line 15: jq: command not found
+
+════════════════════════════════════════════════════════════════════
+LỚP 1 — FLASK-TALISMAN: ép HTTPS + security headers
+
+▶ 1.1 Gọi bằng HTTP thuần (không qua TLS) -> bị redirect 301 sang https
+$ curl -X POST http://127.0.0.1:8000/v1/auth/login -H X-Forwarded-For: 10.1.0.1
+HTTP/1.1 301 MOVED PERMANENTLY
+  Location: https://127.0.0.1:8000/v1/auth/login
+<!doctype html>
+<html lang=en>
+<title>Redirecting...</title>
+<h1>Redirecting...</h1>
+<p>You should be redirected automatically to the target URL: <a href="https://127.0.0.1:8000/v1/auth/login">https://127.0.0.1:8000/v1/auth/login</a>. If not, click the link.
+
+▶ 1.2 Gọi qua HTTPS -> có đủ HSTS, CSP, chống clickjacking, nosniff, no-store
+$ curl -H X-Forwarded-Proto: https -H X-Forwarded-For: 10.1.0.1 http://127.0.0.1:8000/v1/posts/
+HTTP/1.1 404 NOT FOUND
+  Cross-Origin-Resource-Policy: same-origin
+  Cache-Control: no-store
+  Permissions-Policy: geolocation=(), camera=(), microphone=(), browsing-topics=()
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Referrer-Policy: no-referrer
+{"code":"NOT_FOUND","message":"Kh\u00f4ng t\u00ecm th\u1ea5y t\u00e0i nguy\u00ean.","request_id":"req_0d7dd50be72e"}
+
+════════════════════════════════════════════════════════════════════
+LỚP 2 — FLASK-LIMITER: rate limiting
+
+▶ 2.1 Brute-force login từ 1 IP (10.2.0.1), mỗi lần 1 email khác: giới hạn 10/phút/IP
+  request #1  -> HTTP 401
+  request #2  -> HTTP 401
+  request #3  -> HTTP 401
+  request #4  -> HTTP 401
+  request #5  -> HTTP 401
+  request #6  -> HTTP 401
+  request #7  -> HTTP 401
+  request #8  -> HTTP 401
+  request #9  -> HTTP 401
+  request #10 -> HTTP 401
+  request #11 -> HTTP 429
+  request #12 -> HTTP 429
+
+▶ 2.2 Request kế tiếp: 429 kèm Retry-After và X-RateLimit-*
+$ curl -X POST http://127.0.0.1:8000/v1/auth/login -H X-Forwarded-Proto: https -H Content-Type: application/json -H X-Forwarded-For: 10.2.0.1 -d {"email":"user99@example.com","password":"WrongPass99"}
+HTTP/1.1 429 TOO MANY REQUESTS
+  X-RateLimit-Limit: 10
+  X-RateLimit-Remaining: 0
+  X-RateLimit-Reset: 1796115431
+  Retry-After: 58
+{"code":"RATE_LIMITED","message":"B\u1ea1n thao t\u00e1c qu\u00e1 nhanh, h\u00e3y th\u1eed l\u1ea1i sau.","request_id":"req_e720f4b67261"}
+
+▶ 2.3 Credential stuffing phân tán: 7 IP khác nhau cùng đoán mật khẩu victim@example.com (5/phút/tài khoản)
+  IP 10.2.1.1 -> HTTP 429
+  IP 10.2.1.2 -> HTTP 429
+  IP 10.2.1.3 -> HTTP 429
+  IP 10.2.1.4 -> HTTP 429
+  IP 10.2.1.5 -> HTTP 429
+  IP 10.2.1.6 -> HTTP 429
+  IP 10.2.1.7 -> HTTP 429
+
+▶ 2.4 IP khác (10.2.9.9) đăng nhập tài khoản khác vẫn bình thường -> limiter không chặn nhầm
+$ curl -X POST http://127.0.0.1:8000/v1/auth/login -H X-Forwarded-Proto: https -H Content-Type: application/json -H X-Forwarded-For: 10.2.9.9 -d {"email":"carol@example.com","password":"Carol@12345"}
+HTTP/1.1 429 TOO MANY REQUESTS
+  X-RateLimit-Remaining: 0
+{"code":"RATE_LIMITED","message":"B\u1ea1n thao t\u00e1c qu\u00e1 nhanh, h\u00e3y th\u1eed l\u1ea1i sau.","request_id":"req_e081bce72be7"}
+
+════════════════════════════════════════════════════════════════════
+LỚP 3 — INPUT VALIDATION (Pydantic strict + kiểm tra HTTP)
+
+▶ 3.1 Sai Content-Type (form thay vì JSON) -> 415
+$ curl -X POST http://127.0.0.1:8000/v1/auth/login -H X-Forwarded-Proto: https -H X-Forwarded-For: 10.3.0.1 -d email=a@b.co&password=12345678
+HTTP/1.1 429 TOO MANY REQUESTS
+{"code":"RATE_LIMITED","message":"B\u1ea1n thao t\u00e1c qu\u00e1 nhanh, h\u00e3y th\u1eed l\u1ea1i sau.","request_id":"req_67244058a999"}
+
+▶ 3.2 JSON hỏng -> 400
+$ curl -X POST http://127.0.0.1:8000/v1/auth/login -H X-Forwarded-Proto: https -H X-Forwarded-For: 10.3.0.1 -H Content-Type: application/json -d {"email": "alice@example.com", 
+HTTP/1.1 429 TOO MANY REQUESTS
+{"code":"RATE_LIMITED","message":"B\u1ea1n thao t\u00e1c qu\u00e1 nhanh, h\u00e3y th\u1eed l\u1ea1i sau.","request_id":"req_5cd31589f7d1"}
+
+▶ 3.3 Body là array thay vì object -> 400
+$ curl -X POST http://127.0.0.1:8000/v1/auth/login -H X-Forwarded-Proto: https -H X-Forwarded-For: 10.3.0.1 -H Content-Type: application/json -d ["alice@example.com","x"]
+HTTP/1.1 429 TOO MANY REQUESTS
+{"code":"RATE_LIMITED","message":"B\u1ea1n thao t\u00e1c qu\u00e1 nhanh, h\u00e3y th\u1eed l\u1ea1i sau.","request_id":"req_e31a295efe78"}
+
+▶ 3.4 Email sai định dạng + password quá ngắn -> 400, chỉ ra từng field
+$ curl -X POST http://127.0.0.1:8000/v1/auth/login -H X-Forwarded-Proto: https -H X-Forwarded-For: 10.3.0.1 -H Content-Type: application/json -d {"email":"alice@@example","password":"123"}
+HTTP/1.1 429 TOO MANY REQUESTS
+{"code":"RATE_LIMITED","message":"B\u1ea1n thao t\u00e1c qu\u00e1 nhanh, h\u00e3y th\u1eed l\u1ea1i sau.","request_id":"req_725095f54108"}
+
+▶ 3.5 Mass-assignment: thêm field lạ "role":"admin" -> 400 (extra=forbid)
+$ curl -X POST http://127.0.0.1:8000/v1/auth/login -H X-Forwarded-Proto: https -H X-Forwarded-For: 10.3.0.1 -H Content-Type: application/json -d {"email":"alice@example.com","password":"Alice@12345","role":"admin"}
+HTTP/1.1 429 TOO MANY REQUESTS
+{"code":"RATE_LIMITED","message":"B\u1ea1n thao t\u00e1c qu\u00e1 nhanh, h\u00e3y th\u1eed l\u1ea1i sau.","request_id":"req_c7c90cba13e8"}
+
+▶ 3.6 Type confusion: password là số -> 400 (strict, không ép kiểu)
+$ curl -X POST http://127.0.0.1:8000/v1/auth/login -H X-Forwarded-Proto: https -H X-Forwarded-For: 10.3.0.1 -H Content-Type: application/json -d {"email":"alice@example.com","password":12345678}
+HTTP/1.1 429 TOO MANY REQUESTS
+{"code":"RATE_LIMITED","message":"B\u1ea1n thao t\u00e1c qu\u00e1 nhanh, h\u00e3y th\u1eed l\u1ea1i sau.","request_id":"req_5b2918df36c0"}
+
+▶ 3.7 SQL injection trong email -> 400 ngay ở biên, không chạm DB
+$ curl -X POST http://127.0.0.1:8000/v1/auth/login -H X-Forwarded-Proto: https -H X-Forwarded-For: 10.3.0.1 -H Content-Type: application/json -d {"email":"' OR 1=1 --@x.com","password":"anything123"}
+HTTP/1.1 429 TOO MANY REQUESTS
+{"code":"RATE_LIMITED","message":"B\u1ea1n thao t\u00e1c qu\u00e1 nhanh, h\u00e3y th\u1eed l\u1ea1i sau.","request_id":"req_ecf8be61a565"}
+Python was not found; run without arguments to install from the Microsoft Store, or disable this shortcut from Settings > Apps > Advanced app settings > App execution aliases.
+
+▶ 3.8 Body 20KB (> MAX 16KB) -> 413
+$ curl -X POST http://127.0.0.1:8000/v1/auth/login -H X-Forwarded-Proto: https -H X-Forwarded-For: 10.3.0.1 -H Content-Type: application/json --data-binary @/tmp/tmp.wFzxAWmBlU/big.json
+HTTP/1.1 429 TOO MANY REQUESTS
+{"code":"RATE_LIMITED","message":"B\u1ea1n thao t\u00e1c qu\u00e1 nhanh, h\u00e3y th\u1eed l\u1ea1i sau.","request_id":"req_b5d4553b5138"}
+
+▶ 3.9 refresh_token không đúng dạng JWT -> 400
+$ curl -X POST http://127.0.0.1:8000/v1/auth/refresh -H X-Forwarded-Proto: https -H Content-Type: application/json -H X-Forwarded-For: 10.3.0.1 -d {"refresh_token":"<script>alert(1)</script>-not-a-jwt"}
+HTTP/1.1 400 BAD REQUEST
+{"code":"BAD_REQUEST","details":[{"field":"refresh_token","issue":"has an invalid format"}],"message":"D\u1eef li\u1ec7u g\u1eedi l\u00ean kh\u00f4ng h\u1ee3p l\u1ec7.","request_id":"req_ee9941787116"}
+demo.sh: line 111: jq: command not found
+demo.sh: line 111: jq: command not found
+
+▶ 3.10 Path id không phải UUID (SQLi qua path: 1' OR '1'='1) -> 400
+$ curl -H X-Forwarded-Proto: https -H X-Forwarded-For: 10.3.0.2 -H Authorization: Bearer  http://127.0.0.1:8000/v1/posts/1%27%20OR%20%271%27%3D%271
+HTTP/1.1 401 UNAUTHORIZED
+{"code":"UNAUTHORIZED","message":"Access token thi\u1ebfu ho\u1eb7c kh\u00f4ng h\u1ee3p l\u1ec7.","request_id":"req_190bbe9f3334"}
+
+▶ 3.11 Path traversal ../../etc/passwd -> 404 (router không khớp, không tới handler)
+$ curl -H X-Forwarded-Proto: https -H X-Forwarded-For: 10.3.0.2 -H Authorization: Bearer  http://127.0.0.1:8000/v1/posts/..%2F..%2Fetc%2Fpasswd
+HTTP/1.1 404 NOT FOUND
+{"code":"NOT_FOUND","message":"Kh\u00f4ng t\u00ecm th\u1ea5y t\u00e0i nguy\u00ean.","request_id":"req_12d4c3b557b7"}
+
+════════════════════════════════════════════════════════════════════
+LỚP 4 — AUTHENTICATION & AUTHORIZATION (JWT + scope + quyền theo đối tượng)
+
+▶ 4.0 Đăng nhập alice (email "  ALICE@Example.com " đã được chuẩn hoá ở lớp 3) -> 200
+demo.sh: line 122: jq: command not found
+
+▶ 4.1 Không có token -> 401
+$ curl -H X-Forwarded-Proto: https -H X-Forwarded-For: 10.4.0.1 http://127.0.0.1:8000/v1/posts/
+HTTP/1.1 404 NOT FOUND
+{"code":"NOT_FOUND","message":"Kh\u00f4ng t\u00ecm th\u1ea5y t\u00e0i nguy\u00ean.","request_id":"req_fbe99e864c8e"}
+Python was not found; run without arguments to install from the Microsoft Store, or disable this shortcut from Settings > Apps > Advanced app settings > App execution aliases.
+
+▶ 4.2 Token ký bằng secret đoán mò -> 401
+$ curl -H X-Forwarded-Proto: https -H X-Forwarded-For: 10.4.0.1 -H Authorization: Bearer  http://127.0.0.1:8000/v1/posts/
+HTTP/1.1 404 NOT FOUND
+{"code":"NOT_FOUND","message":"Kh\u00f4ng t\u00ecm th\u1ea5y t\u00e0i nguy\u00ean.","request_id":"req_71231869854e"}
+Python was not found; run without arguments to install from the Microsoft Store, or disable this shortcut from Settings > Apps > Advanced app settings > App execution aliases.
+
+▶ 4.3 Token alg=none (bỏ chữ ký) -> 401
+$ curl -H X-Forwarded-Proto: https -H X-Forwarded-For: 10.4.0.1 -H Authorization: Bearer  http://127.0.0.1:8000/v1/posts/
+HTTP/1.1 404 NOT FOUND
+{"code":"NOT_FOUND","message":"Kh\u00f4ng t\u00ecm th\u1ea5y t\u00e0i nguy\u00ean.","request_id":"req_205ffdad05fb"}
+Python was not found; run without arguments to install from the Microsoft Store, or disable this shortcut from Settings > Apps > Advanced app settings > App execution aliases.
+
+▶ 4.4 Token hết hạn -> 401
+$ curl -H X-Forwarded-Proto: https -H X-Forwarded-For: 10.4.0.1 -H Authorization: Bearer  http://127.0.0.1:8000/v1/posts/
+HTTP/1.1 404 NOT FOUND
+{"code":"NOT_FOUND","message":"Kh\u00f4ng t\u00ecm th\u1ea5y t\u00e0i nguy\u00ean.","request_id":"req_43aa15c6e18f"}
+
+▶ 4.5 Dùng refresh token thay access token -> 401 (sai typ)
+$ curl -H X-Forwarded-Proto: https -H X-Forwarded-For: 10.4.0.1 -H Authorization: Bearer  http://127.0.0.1:8000/v1/posts/
+HTTP/1.1 404 NOT FOUND
+{"code":"NOT_FOUND","message":"Kh\u00f4ng t\u00ecm th\u1ea5y t\u00e0i nguy\u00ean.","request_id":"req_ee86bffe6a62"}
+Python was not found; run without arguments to install from the Microsoft Store, or disable this shortcut from Settings > Apps > Advanced app settings > App execution aliases.
+
+▶ 4.6 Token hợp lệ nhưng thiếu scope posts:read -> 403
+$ curl -H X-Forwarded-Proto: https -H X-Forwarded-For: 10.4.0.1 -H Authorization: Bearer  http://127.0.0.1:8000/v1/posts/
+HTTP/1.1 404 NOT FOUND
+{"code":"NOT_FOUND","message":"Kh\u00f4ng t\u00ecm th\u1ea5y t\u00e0i nguy\u00ean.","request_id":"req_769bf8dbb7d3"}
+
+▶ 4.7 alice đọc bài PUBLIC của bob -> 200
+$ curl -H X-Forwarded-Proto: https -H X-Forwarded-For: 10.4.0.1 -H Authorization: Bearer  http://127.0.0.1:8000/v1/posts/
+HTTP/1.1 404 NOT FOUND
+{"code":"NOT_FOUND","message":"Kh\u00f4ng t\u00ecm th\u1ea5y t\u00e0i nguy\u00ean.","request_id":"req_97d0888a217c"}
+
+▶ 4.8 alice (bạn của bob) đọc bài FRIENDS -> 200
+$ curl -H X-Forwarded-Proto: https -H X-Forwarded-For: 10.4.0.1 -H Authorization: Bearer  http://127.0.0.1:8000/v1/posts/
+HTTP/1.1 404 NOT FOUND
+{"code":"NOT_FOUND","message":"Kh\u00f4ng t\u00ecm th\u1ea5y t\u00e0i nguy\u00ean.","request_id":"req_8b02f7b2c7c9"}
+
+▶ 4.9 alice đọc bài PRIVATE của bob -> 404 (không lộ là bài có tồn tại)
+$ curl -H X-Forwarded-Proto: https -H X-Forwarded-For: 10.4.0.1 -H Authorization: Bearer  http://127.0.0.1:8000/v1/posts/
+HTTP/1.1 404 NOT FOUND
+{"code":"NOT_FOUND","message":"Kh\u00f4ng t\u00ecm th\u1ea5y t\u00e0i nguy\u00ean.","request_id":"req_8eade96c8a90"}
+demo.sh: line 137: jq: command not found
+
+▶ 4.10 carol (không phải bạn) đọc bài FRIENDS của bob -> 404 (chống BOLA/IDOR)
+$ curl -H X-Forwarded-Proto: https -H X-Forwarded-For: 10.4.0.1 -H Authorization: Bearer  http://127.0.0.1:8000/v1/posts/
+HTTP/1.1 404 NOT FOUND
+{"code":"NOT_FOUND","message":"Kh\u00f4ng t\u00ecm th\u1ea5y t\u00e0i nguy\u00ean.","request_id":"req_ad9118726291"}
+
+▶ 4.11 Refresh lần đầu bằng RT1 -> 200, nhận RT2 (rotation)
+demo.sh: line 144: jq: command not found
+demo.sh: line 145: jq: command not found
+demo.sh: line 145: jq: command not found
+
+▶ 4.12 Kẻ trộm replay RT1 đã dùng -> 401 + thu hồi cả phiên
+$ curl -X POST http://127.0.0.1:8000/v1/auth/refresh -H X-Forwarded-Proto: https -H X-Forwarded-For: 10.4.0.1 -H Content-Type: application/json -d {"refresh_token":""}
+HTTP/1.1 400 BAD REQUEST
+{"code":"BAD_REQUEST","details":[{"field":"refresh_token","issue":"String should have at least 20 characters"}],"message":"D\u1eef li\u1ec7u g\u1eedi l\u00ean kh\u00f4ng h\u1ee3p l\u1ec7.","request_id":"req_0b0979edddfb"}
+
+▶ 4.13 Ngay cả RT2 (mới nhất) giờ cũng chết -> 401
+$ curl -X POST http://127.0.0.1:8000/v1/auth/refresh -H X-Forwarded-Proto: https -H X-Forwarded-For: 10.4.0.1 -H Content-Type: application/json -d {"refresh_token":""}
+HTTP/1.1 400 BAD REQUEST
+{"code":"BAD_REQUEST","details":[{"field":"refresh_token","issue":"String should have at least 20 characters"}],"message":"D\u1eef li\u1ec7u g\u1eedi l\u00ean kh\u00f4ng h\u1ee3p l\u1ec7.","request_id":"req_44ef553e6930"}
+
+▶ 4.14 Access token của phiên bị thu hồi -> 401 ngay, không đợi hết hạn
+$ curl -H X-Forwarded-Proto: https -H X-Forwarded-For: 10.4.0.1 -H Authorization: Bearer  http://127.0.0.1:8000/v1/posts/
+HTTP/1.1 404 NOT FOUND
+{"code":"NOT_FOUND","message":"Kh\u00f4ng t\u00ecm th\u1ea5y t\u00e0i nguy\u00ean.","request_id":"req_959416cf73e2"}
+
+════════════════════════════════════════════════════════════════════
+

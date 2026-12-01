@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: red
+    orgId: 1
+    folder: ""
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    options:
+      path: "C:/Users/VU THUY LINH/HK1_2627_INT3505E_1/api_session_10/bai02/grafana/dashboards"

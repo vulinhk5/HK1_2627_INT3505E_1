@@ -1,0 +1,20 @@
+groups:
+  - name: red-alerts
+    rules:
+      # ALERT RULE DUY NHẤT: tỉ lệ lỗi 5xx của toàn service > 5% liên tục 1 phút.
+      # "or vector(0)" để khi chưa có request 5xx nào thì tử số = 0 thay vì "no data".
+      - alert: HighErrorRate
+        expr: |
+          (
+            sum(rate(flask_http_request_total{job="order-service", status=~"5.."}[1m])) or vector(0)
+          )
+          /
+          sum(rate(flask_http_request_total{job="order-service"}[1m]))
+          > 0.05
+        for: 1m
+        labels:
+          severity: critical
+          service: order-service
+        annotations:
+          summary: "Tỉ lệ lỗi 5xx của order-service vượt 5%"
+          description: "Tỉ lệ lỗi hiện tại là {{ $value | humanizePercentage }} (ngưỡng 5%, kéo dài 1 phút)."
