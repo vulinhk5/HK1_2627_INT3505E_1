@@ -1,9 +1,3 @@
-"""Merchant: nhận webhook, xác thực chữ ký, chống xử lý trùng.
-
-Chạy:
-    python receiver.py          # lần đầu: COMMIT xong mới trả 500 (mất ACK)
-    python receiver.py before   # lần đầu: lỗi TRƯỚC commit (rollback)
-"""
 import hashlib
 import hmac
 import json
@@ -13,9 +7,9 @@ import time
 
 from flask import Flask, jsonify, request
 
-SECRET = b"whsec_demo_secret"  # demo; thực tế đọc từ biến môi trường
+SECRET = b"whsec_demo_secret"  
 DB = "merchant.db"
-TOLERANCE = 300  # giây, chống replay
+TOLERANCE = 300  
 FAIL_MODE = "after"
 
 app = Flask(__name__)
@@ -23,12 +17,11 @@ failed_once = False
 
 
 def connect():
-    # isolation_level=None: tự điều khiển BEGIN / COMMIT / ROLLBACK
+   
     return sqlite3.connect(DB, isolation_level=None, timeout=5)
 
 
 def init_db():
-    """Xoá dữ liệu cũ mỗi lần khởi động để demo luôn sạch."""
     db = connect()
     db.executescript("""
         DROP TABLE IF EXISTS processed_events;
@@ -59,7 +52,7 @@ def verify(headers, raw_body):
 @app.post("/webhooks/payments")
 def webhook():
     global failed_once
-    raw = request.get_data()  # phải ký trên byte gốc, không serialize lại
+    raw = request.get_data()  
     if not verify(request.headers, raw):
         print("[receiver] 401 chữ ký sai hoặc timestamp quá hạn", flush=True)
         return jsonify(error="invalid_signature"), 401
@@ -111,7 +104,7 @@ def webhook():
 
         return jsonify(status="processed"), 200
     finally:
-        db.close()  # đóng khi còn transaction dở sẽ tự rollback
+        db.close()  
 
 
 @app.get("/state")

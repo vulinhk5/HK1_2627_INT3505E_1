@@ -1,9 +1,3 @@
-"""Cổng thanh toán: gửi webhook payment.paid, retry với exponential backoff.
-
-Chạy:
-    python sender.py                 # sự kiện mới
-    python sender.py evt_demo_001    # chọn event ID (chạy lại để gửi trùng)
-"""
 import hashlib
 import hmac
 import json
@@ -16,7 +10,7 @@ import requests
 
 URL = "http://127.0.0.1:5001/webhooks/payments"
 SECRET = b"whsec_demo_secret"
-DELAYS = [1, 2, 4, 8]  # giây; thực tế: 1m, 5m, 30m, 2h, 6h, 12h, 24h
+DELAYS = [1, 2, 4, 8]  
 
 
 def build_event(event_id):
@@ -40,14 +34,14 @@ def build_event(event_id):
 
 
 def send(event):
-    body = json.dumps(event, separators=(",", ":")).encode()  # giữ nguyên khi retry
+    body = json.dumps(event, separators=(",", ":")).encode() 
     total = len(DELAYS) + 1
     for attempt in range(1, total + 1):
-        timestamp = str(int(time.time()))  # mới ở mỗi lần gửi -> ký lại
+        timestamp = str(int(time.time())) 
         signed = f"{event['id']}.{timestamp}.".encode() + body
         headers = {
             "Content-Type": "application/json",
-            "Webhook-Id": event["id"],  # KHÔNG đổi giữa các lần retry
+            "Webhook-Id": event["id"],
             "Webhook-Timestamp": timestamp,
             "Webhook-Signature": "v1=" + hmac.new(SECRET, signed, hashlib.sha256).hexdigest(),
         }
@@ -62,7 +56,7 @@ def send(event):
         if ok:
             return True
         if attempt < total:
-            wait = DELAYS[attempt - 1] * random.uniform(1.0, 1.2)  # jitter
+            wait = DELAYS[attempt - 1] * random.uniform(1.0, 1.2) 
             print(f"[sender] thử lại sau {wait:.1f}s", flush=True)
             time.sleep(wait)
 
