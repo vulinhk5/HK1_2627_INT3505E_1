@@ -25,4 +25,4 @@ Postman: khởi động lại receiver, import collection, gửi lần lượt r
 - Chống trùng: `event_id` là khoá chính, ghi cùng transaction với nghiệp vụ
 
 ## Kết quả chạy
-![](.img/res.png)
+![](img/res.png)
