@@ -1,0 +1,149 @@
+{
+  "info": {
+    "name": "Webhook demo",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Gui su kien (lan dau 500)",
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5001/webhooks/payments",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"evt_postman_001\",\n  \"type\": \"payment.paid\",\n  \"data\": {\n    \"order_id\": \"ORD-1001\",\n    \"amount\": 250000,\n    \"currency\": \"VND\",\n    \"status\": \"paid\"\n  }\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const secret = \"whsec_demo_secret\";",
+              "const body = pm.request.body.raw;",
+              "const id = JSON.parse(body).id;",
+              "const ts = Math.floor(Date.now() / 1000).toString();",
+              "const sig = CryptoJS.HmacSHA256(id + \".\" + ts + \".\" + body, secret).toString(CryptoJS.enc.Hex);",
+              "pm.request.headers.upsert({key: \"Webhook-Id\", value: id});",
+              "pm.request.headers.upsert({key: \"Webhook-Timestamp\", value: ts});",
+              "pm.request.headers.upsert({key: \"Webhook-Signature\", value: \"v1=\" + sig});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Gui lai cung ID (200)",
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5001/webhooks/payments",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"evt_postman_001\",\n  \"type\": \"payment.paid\",\n  \"data\": {\n    \"order_id\": \"ORD-1001\",\n    \"amount\": 250000,\n    \"currency\": \"VND\",\n    \"status\": \"paid\"\n  }\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const secret = \"whsec_demo_secret\";",
+              "const body = pm.request.body.raw;",
+              "const id = JSON.parse(body).id;",
+              "const ts = Math.floor(Date.now() / 1000).toString();",
+              "const sig = CryptoJS.HmacSHA256(id + \".\" + ts + \".\" + body, secret).toString(CryptoJS.enc.Hex);",
+              "pm.request.headers.upsert({key: \"Webhook-Id\", value: id});",
+              "pm.request.headers.upsert({key: \"Webhook-Timestamp\", value: ts});",
+              "pm.request.headers.upsert({key: \"Webhook-Signature\", value: \"v1=\" + sig});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Gui lai lan nua (duplicate)",
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5001/webhooks/payments",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"evt_postman_001\",\n  \"type\": \"payment.paid\",\n  \"data\": {\n    \"order_id\": \"ORD-1001\",\n    \"amount\": 250000,\n    \"currency\": \"VND\",\n    \"status\": \"paid\"\n  }\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const secret = \"whsec_demo_secret\";",
+              "const body = pm.request.body.raw;",
+              "const id = JSON.parse(body).id;",
+              "const ts = Math.floor(Date.now() / 1000).toString();",
+              "const sig = CryptoJS.HmacSHA256(id + \".\" + ts + \".\" + body, secret).toString(CryptoJS.enc.Hex);",
+              "pm.request.headers.upsert({key: \"Webhook-Id\", value: id});",
+              "pm.request.headers.upsert({key: \"Webhook-Timestamp\", value: ts});",
+              "pm.request.headers.upsert({key: \"Webhook-Signature\", value: \"v1=\" + sig});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Chu ky sai (401)",
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5001/webhooks/payments",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Webhook-Id",
+            "value": "evt_postman_001"
+          },
+          {
+            "key": "Webhook-Timestamp",
+            "value": "1"
+          },
+          {
+            "key": "Webhook-Signature",
+            "value": "v1=sai"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"evt_postman_001\",\n  \"type\": \"payment.paid\",\n  \"data\": {\n    \"order_id\": \"ORD-1001\",\n    \"amount\": 250000,\n    \"currency\": \"VND\",\n    \"status\": \"paid\"\n  }\n}"
+        }
+      }
+    },
+    {
+      "name": "5. Xem trang thai",
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:5001/state"
+      }
+    }
+  ]
+}
