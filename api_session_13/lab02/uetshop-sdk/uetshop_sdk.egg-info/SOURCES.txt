@@ -1,0 +1,9 @@
+pyproject.toml
+tests/test_client.py
+uetshop_sdk/__init__.py
+uetshop_sdk/client.py
+uetshop_sdk.egg-info/PKG-INFO
+uetshop_sdk.egg-info/SOURCES.txt
+uetshop_sdk.egg-info/dependency_links.txt
+uetshop_sdk.egg-info/requires.txt
+uetshop_sdk.egg-info/top_level.txt
